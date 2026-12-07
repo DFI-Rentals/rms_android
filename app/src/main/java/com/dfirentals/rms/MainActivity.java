@@ -107,6 +107,22 @@ public class MainActivity extends Activity {
             "})();";
 
     /** Exposed to the page as window.RmsAndroid. */
+    private static final int DIGITAL_ID_REQUEST = 103;
+    private String digitalIdRequestId;
+
+    /** Hands the reader's answer to the page. The JSON is embedded as a JS object literal. */
+    private void deliverDigitalId() {
+        String json = com.dfirentals.rms.digitalid.DigitalIdActivity.getLastResult();
+        com.dfirentals.rms.digitalid.DigitalIdActivity.setLastResult(null);
+        try {
+            JSONObject o = json == null ? new JSONObject().put("ok", false).put("error", "cancelled") : new JSONObject(json);
+            o.put("request_id", digitalIdRequestId == null ? JSONObject.NULL : digitalIdRequestId);
+            String js = "window.dispatchEvent(new CustomEvent('rms-digital-id',{detail:" + o.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + "}));";
+            webView.evaluateJavascript(js, null);
+        } catch (Exception ignored) {}
+        digitalIdRequestId = null;
+    }
+
     private class RmsAndroidBridge {
         @JavascriptInterface
         public void onScanFocus(final boolean focused) {
@@ -144,6 +160,30 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "{}";
             }
+        }
+
+        /**
+         * Digital ID reader (mobile driver's licence). The page checks for this method to know the app can read one.
+         * Returns {"version":1,"nfc":bool,"ble":bool,"qr":true}.
+         */
+        @JavascriptInterface
+        public String digitalIdSupport() {
+            return com.dfirentals.rms.digitalid.DigitalIdActivity.support(MainActivity.this).toString();
+        }
+
+        /**
+         * Opens the native "Read digital ID" screen. The answer comes back to the page as
+         * window event 'rms-digital-id' with detail {request_id, ok, error?, message?, issuer_trusted, given_name, ...}.
+         */
+        @JavascriptInterface
+        public void readDigitalId(final String requestId) {
+            handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    digitalIdRequestId = requestId;
+                    startActivityForResult(new Intent(MainActivity.this, com.dfirentals.rms.digitalid.DigitalIdActivity.class), DIGITAL_ID_REQUEST);
+                }
+            });
         }
 
         @JavascriptInterface
@@ -654,6 +694,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == DIGITAL_ID_REQUEST) { deliverDigitalId(); return; }
 
         if (requestCode == FILE_CHOOSER_REQUEST) {
             if (fileUploadCallback == null) return;

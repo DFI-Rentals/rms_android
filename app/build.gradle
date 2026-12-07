@@ -1,18 +1,20 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
     id 'com.google.gms.google-services'
 }
 
 android {
-    compileSdk 34
+    compileSdk 36
     namespace 'com.dfirentals.rms'
 
     defaultConfig {
         applicationId "com.dfirentals.rms"
-        minSdk 21
+        // 26 = Android 8: the digital ID reader library (Multipaz) needs it. The fleet runs Android 12 and 14.
+        minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName "2.2"
+        versionCode 14
+        versionName "2.3"
     }
 
     // prod = the real app. preview = same code under a second applicationId so
@@ -49,8 +51,18 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/{AL2.0,LGPL2.1}', 'META-INF/INDEX.LIST', 'META-INF/*.kotlin_module']
+        }
     }
 }
 
@@ -59,4 +71,15 @@ dependencies {
     // Firebase Cloud Messaging: the push transport (SNS -> FCM -> RmsMessagingService)
     implementation platform('com.google.firebase:firebase-bom:33.4.0')
     implementation 'com.google.firebase:firebase-messaging'
+    // Digital ID reader (ISO 18013-5 mobile driver's licence): NFC tap or QR, then Bluetooth, then signature checks.
+    implementation 'org.multipaz:multipaz:0.102.0'
+    implementation 'org.multipaz:multipaz-doctypes:0.102.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}
+
+kotlin {
+    jvmToolchain(17)
+    compilerOptions {
+        optIn.add('kotlin.time.ExperimentalTime')
+    }
 }
